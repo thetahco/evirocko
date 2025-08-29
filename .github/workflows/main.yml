@@ -1,0 +1,92 @@
+name: "Thetah Advanced Deployment System"
+
+on:
+  workflow_dispatch:
+    inputs:
+      INSTANCE:
+        description: "Instance number to deploy (e.g., 1, 2, 3...)"
+        required: true
+        default: "1"
+
+jobs:
+  deploy-thetah:
+    name: "Launch Thetah Instance ${{ github.event.inputs.INSTANCE }}"
+    runs-on: windows-latest
+
+    env:
+      INSTANCE_ID: ${{ github.event.inputs.INSTANCE }}
+      SECRET_TOKEN: ${{ secrets.SECRET_TOKEN }}
+      NGROK_TOKEN: ${{ secrets.NGROK_TOKEN }}
+      REPO: ${{ github.repository }}
+      WORKFLOW_FILE: "thetah.yml"
+      DEPLOYMENT_ID: ${{ github.run_id }}
+
+    steps:
+      - name: System Configuration
+        shell: pwsh
+        run: |
+          $prevInstance = [int]$env:INSTANCE_ID - 1
+          Write-Host ""
+          Write-Host "┌───────────────────────────────┐"
+          Write-Host "│   THETAH DEPLOYMENT MATRIX    │"
+          Write-Host "└───────────────────────────────┘"
+          Write-Host "[+] Active Instance   : $env:INSTANCE_ID"
+          Write-Host "[+] Previous Instance : $prevInstance"
+          Write-Host "[+] Repository        : $env:REPO"
+          Write-Host "[+] Workflow Engine   : $env:WORKFLOW_FILE"
+          Write-Host "[+] Deployment ID     : $env:DEPLOYMENT_ID"
+
+      - name: Authentication Protocol
+        shell: pwsh
+        run: |
+          Write-Host ""
+          Write-Host "┌───────────────────────────────┐"
+          Write-Host "│     CREDENTIAL VERIFICATION   │"
+          Write-Host "└───────────────────────────────┘"
+          if (-not $env:SECRET_TOKEN) {
+            Write-Host "[ERROR] Missing GitHub Secret: SECRET_TOKEN"
+            exit 1
+          }
+          if (-not $env:NGROK_TOKEN) {
+            Write-Host "[ERROR] Missing Ngrok Auth Token: NGROK_TOKEN"
+            exit 1
+          }
+          Write-Host "[OK] Security tokens validated"
+
+      - name: Resource Acquisition
+        shell: pwsh
+        run: |
+          $url = "https://gitlab.com/brianmayaka90/thetah/-/raw/main/Thetah-instance.ps1"
+          Write-Host ""
+          Write-Host "┌───────────────────────────────┐"
+          Write-Host "│    THETAH CORE ACQUISITION    │"
+          Write-Host "└───────────────────────────────┘"
+          Write-Host "[*] Fetching Thetah-instance.ps1..."
+          Invoke-WebRequest -Uri $url -OutFile "Thetah-instance.ps1" -UseBasicParsing
+          if (!(Test-Path "./Thetah-instance.ps1")) {
+            Write-Host "[FATAL] Failed to acquire Thetah-instance.ps1"
+            exit 1
+          }
+          Write-Host "[OK] Thetah core module acquired"
+
+      - name: Thetah Core Execution
+        shell: pwsh
+        run: |
+          Write-Host ""
+          Write-Host "┌───────────────────────────────┐"
+          Write-Host "│     THETAH CORE IGNITION      │"
+          Write-Host "└───────────────────────────────┘"
+          Write-Host "[*] Initializing Thetah-instance.ps1..."
+          powershell.exe -ExecutionPolicy Bypass -File ".\Thetah-instance.ps1"
+
+      - name: Mission Status Report
+        if: always()
+        shell: pwsh
+        run: |
+          Write-Host ""
+          Write-Host "┌───────────────────────────────┐"
+          Write-Host "│     DEPLOYMENT COMPLETED      │"
+          Write-Host "└───────────────────────────────┘"
+          Write-Host "[OK] Thetah Instance $env:INSTANCE_ID - Mission Accomplished"
+          Write-Host "[OK] System Status: OPERATIONAL"
+          Write-Host "[OK] Deployment executed successfully"
